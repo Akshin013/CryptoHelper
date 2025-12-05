@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>P2P калькулятор прибыли</title>
+  <style>
+    :root{
+      --bg:#f7f8fa; --card:#fff; --muted:#6b7280; --accent:#2563eb;
+    }
+    body{
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: var(--bg);
+      margin:0;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      min-height:100vh;
+      padding:24px;
+    }
+    .card{
+      width:100%;
+      max-width:540px;
+      background:var(--card);
+      border-radius:12px;
+      box-shadow:0 8px 30px rgba(16,24,40,0.06);
+      padding:20px;
+    }
+    h1{margin:0 0 12px 0;font-size:20px}
+    label{display:block;font-size:13px;color:var(--muted);margin-top:12px}
+    input[type="number"]{
+      width:100%;
+      padding:10px 12px;
+      margin-top:6px;
+      border:1px solid #e6e9ef;
+      border-radius:8px;
+      font-size:15px;
+      box-sizing:border-box;
+    }
+    .results{
+      margin-top:18px;
+      padding:12px;
+      border-radius:8px;
+      background:#fbfdff;
+      border:1px solid #eef2ff;
+    }
+    .row{display:flex;justify-content:space-between;align-items:center;padding:6px 0}
+    .label-small{color:var(--muted);font-size:13px}
+    .value{font-weight:600}
+    .note{margin-top:10px;color:var(--muted);font-size:13px}
+    .actions{display:flex;gap:8px;margin-top:14px}
+    button{
+      padding:10px 12px;border-radius:8px;border:0;background:var(--accent);color:white;font-weight:600;cursor:pointer;
+    }
+    button.secondary{background:#e6eefc;color:var(--accent);border:1px solid rgba(37,99,235,0.12)}
+    .small{font-size:13px;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="card" role="region" aria-label="P2P калькулятор">
+    <h1>P2P калькулятор прибыли</h1>
+
+    <label for="balance">Ваш баланс (₽)</label>
+    <input id="balance" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Например: 50000" />
+
+    <label for="buy">Цена покупки USDT (₽)</label>
+    <input id="buy" type="number" inputmode="decimal" step="0.0001" min="0" placeholder="Например: 79.6" />
+
+    <label for="sell">Цена продажи USDT (₽)</label>
+    <input id="sell" type="number" inputmode="decimal" step="0.0001" min="0" placeholder="Например: 80.9" />
+
+    <div class="actions">
+      <button id="calc">Рассчитать</button>
+      <button class="secondary" id="reset">Сбросить</button>
+    </div>
+
+    <div class="results" id="results" aria-live="polite">
+      <div class="row"><div class="label-small">USDT куплено</div><div class="value" id="out-usdt">—</div></div>
+      <div class="row"><div class="label-small">Баланс после продажи</div><div class="value" id="out-final">—</div></div>
+      <div class="row"><div class="label-small">Прибыль</div><div class="value" id="out-profit">—</div></div>
+      <div class="row"><div class="label-small">Доходность</div><div class="value" id="out-percent">—</div></div>
+      <div class="note small">Формулы: USDT = баланс / цена_покупки; Конечный баланс = USDT × цена_продажи; Прибыль = конечный баланс − баланс; % = прибыль / баланс × 100.</div>
+    </div>
+  </div>
+
+  <script>
+    // Элементы
+    const elBalance = document.getElementById('balance');
+    const elBuy = document.getElementById('buy');
+    const elSell = document.getElementById('sell');
+    const btnCalc = document.getElementById('calc');
+    const btnReset = document.getElementById('reset');
+
+    const outUSDT = document.getElementById('out-usdt');
+    const outFinal = document.getElementById('out-final');
+    const outProfit = document.getElementById('out-profit');
+    const outPercent = document.getElementById('out-percent');
+
+    // Утилита для безопасного парсинга чисел
+    function toNumber(v){
+      const n = parseFloat(String(v).replace(',', '.'));
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    // Основная функция расчёта
+    function calculate() {
+      const balance = toNumber(elBalance.value);
+      const buy = toNumber(elBuy.value);
+      const sell = toNumber(elSell.value);
+
+      // Валидация: при нулевом балансе или ценах — показываем нули
+      if (balance <= 0 || buy <= 0 || sell <= 0) {
+        outUSDT.textContent = '0.0000';
+        outFinal.textContent = '0.00 ₽';
+        outProfit.textContent = '0.00 ₽';
+        outPercent.textContent = '0.00 %';
+        return;
+      }
+
+      // Формулы
+      const usdt = balance / buy;                 // сколько USDT куплено
+      const finalBalance = usdt * sell;          // сколько получим при продаже
+      const profit = finalBalance - balance;     // прибыль в руб.
+      const percent = (profit / balance) * 100;  // процент прибыли
+
+      // Форматирование: 4 знака для USDT, 2 знака для денег/процента
+      outUSDT.textContent = usdt.toFixed(4);
+      outFinal.textContent = finalBalance.toFixed(2) + ' ₽';
+      outProfit.textContent = (profit >= 0 ? '+' : '') + profit.toFixed(2) + ' ₽';
+      outPercent.textContent = (percent >= 0 ? '+' : '') + percent.toFixed(2) + ' %';
+    }
+
+    // Сброс полей
+    function resetAll(){
+      elBalance.value = '';
+      elBuy.value = '';
+      elSell.value = '';
+      outUSDT.textContent = '—';
+      outFinal.textContent = '—';
+      outProfit.textContent = '—';
+      outPercent.textContent = '—';
+    }
+
+    // Обработчики: рассчитать по клику, а также по Enter в любом input
+    btnCalc.addEventListener('click', calculate);
+    btnReset.addEventListener('click', resetAll);
+
+    [elBalance, elBuy, elSell].forEach(inp => {
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          calculate();
+        }
+      });
+    });
+
+    // Можно автоматически считать при вводе — раскомментируй, если нужно:
+    // [elBalance, elBuy, elSell].forEach(i => i.addEventListener('input', calculate));
+  </script>
+</body>
+</html>
